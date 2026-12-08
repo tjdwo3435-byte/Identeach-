@@ -431,6 +431,21 @@ document.addEventListener('click', function (e) {
             <div class="err">문의 내용을 입력해 주세요.</div>
           </div>
 
+          <div class="fld" id="f-heard">
+            <label>아이덴티치를 어떻게 알게 되셨나요?<span class="req">*</span></label>
+            <div class="pick-row">
+              <label class="pk"><input type="radio" name="heard" value="인터넷 검색 (네이버·구글)"><span>인터넷 검색 (네이버·구글)</span></label>
+              <label class="pk"><input type="radio" name="heard" value="블로그 글"><span>블로그 글</span></label>
+              <label class="pk"><input type="radio" name="heard" value="인스타그램"><span>인스타그램</span></label>
+              <label class="pk"><input type="radio" name="heard" value="다른 선생님 소개"><span>다른 선생님 소개</span></label>
+              <label class="pk"><input type="radio" name="heard" value="예전에 함께한 적 있음"><span>예전에 함께한 적 있음</span></label>
+              <label class="pk"><input type="radio" name="heard" value="아이스크림몰 · 학교장터"><span>아이스크림몰 · 학교장터</span></label>
+              <label class="pk"><input type="radio" name="heard" value="기타"><span>기타</span></label>
+            </div>
+            <input type="text" id="i-heard-etc" placeholder="어디서 알게 되셨는지 적어주세요" style="display:none;margin-top:10px">
+            <div class="err">알게 된 경로를 골라주세요.</div>
+          </div>
+
           <div class="agree" id="f-agree">
             <input type="checkbox" id="i-agree">
             <label for="i-agree">문의 답변을 위해 입력하신 정보를 수집·이용하는 데 동의합니다. 답변 후 목적이 끝나면 파기합니다.</label>
@@ -568,11 +583,22 @@ function markErrors() {
     $(r.input).classList.toggle('bad', bad);
     if (bad && !first) first = $(r.input);
   });
+  const heardBad = !heardValue();
+  $('f-heard').classList.toggle('show-err', heardBad);
+  if (heardBad && !first) first = document.querySelector('input[name="heard"]');
   const agreeBad = !$('i-agree').checked;
   $('agreeErr').classList.toggle('on', agreeBad);
   if (agreeBad && !first) first = $('i-agree');
   if (first) { first.focus(); first.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   return !first;
+}
+
+function heardValue() {
+  const el = document.querySelector('input[name="heard"]:checked');
+  if (!el) return '';
+  if (el.value !== '기타') return el.value;
+  const etc = $('i-heard-etc').value.trim();
+  return etc ? '기타: ' + etc : '기타';
 }
 
 function pickedPrograms() {
@@ -598,6 +624,7 @@ function buildPayload() {
     '희망 시기': v('i-when'),
     '문의 내용': v('i-memo'),
     '개인정보 동의': $('i-agree').checked ? '동의함' : '미동의',
+    '알게 된 경로': heardValue() || '-',
     '유입 경로': INQUIRY_SOURCE,
     '보낸 시각': new Date().toLocaleString('ko-KR'),
   };
@@ -640,13 +667,19 @@ async function submitInquiry(e) {
   /* 최소 1.2초는 로딩을 보여줘 화면이 튀지 않게 */
   await new Promise(r => setTimeout(r, Math.max(0, 1200 - (Date.now() - started))));
   submitting = false;
-  if (ok && window.gtag) gtag('event', 'generate_lead', { inquiry_source: INQUIRY_SOURCE });
+  if (ok && window.gtag) gtag('event', 'generate_lead', { inquiry_source: INQUIRY_SOURCE, heard_from: heardValue() });
   show(ok ? 'stDone' : 'stFail');
 }
 
 /* ---- 연결 ---- */
 document.addEventListener('DOMContentLoaded', () => {
   $('rqForm').addEventListener('submit', submitInquiry);
+  document.querySelectorAll('input[name="heard"]').forEach(el => el.addEventListener('change', () => {
+    $('f-heard').classList.remove('show-err');
+    const etc = $('i-heard-etc');
+    etc.style.display = el.value === '기타' ? 'block' : 'none';
+    if (el.value === '기타') etc.focus();
+  }));
   REQUIRED.forEach(r => {
     $(r.input).addEventListener('input', () => {
       if (r.ok($(r.input).value)) { $(r.box).classList.remove('show-err'); $(r.input).classList.remove('bad'); }
